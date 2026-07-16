@@ -1,0 +1,46 @@
+
+> tmp_app@0.1.0 dev
+> next dev
+
+▲ Next.js 16.2.10 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://192.168.0.2:3000
+- Environments: .env.local
+✓ Ready in 816ms
+Attention: Next.js now collects completely anonymous telemetry regarding usage.
+This information is used to shape Next.js' roadmap and prioritize features.
+You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
+https://nextjs.org/telemetry
+
+⚠ The "middleware" file convention is deprecated. Please use "proxy" instead. Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+
+○ Compiling / ...
+⨯ Error: Invalid supabaseUrl: Must be a valid HTTP or HTTPS URL.
+    at module evaluation (src/lib/supabase.ts:6:37)
+    at module evaluation (src/store/authStore.ts:3:1)
+    at module evaluation (src/components/Providers.tsx:4:1)
+  4 | const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+  5 |
+> 6 | export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+    |                                     ^
+  7 | {
+  digest: '2563867438'
+}
+ GET / 500 in 7.9s (next.js: 5.9s, proxy.ts: 208ms, application-code: 1827ms)
+[browser] Uncaught Error: Invalid supabaseUrl: Must be a valid HTTP or HTTPS URL.
+    at module evaluation (src/lib/supabase.ts:6:37)
+    at module evaluation (src/store/authStore.ts:3:1)
+    at module evaluation (src/components/Providers.tsx:4:1)
+    at RootLayout (src/app/layout.tsx:21:9)
+  4 | const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+  5 |
+> 6 | export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+    |                                     ^
+  7 |
+  Reload env: .env.local
+ GET / 200 in 335ms (next.js: 91ms, proxy.ts: 35ms, application-code: 209ms)
+ GET /login 200 in 809ms (next.js: 685ms, proxy.ts: 5ms, application-code: 118ms)
+ GET / 200 in 86ms (next.js: 7ms, proxy.ts: 7ms, application-code: 72ms)
+ GET /login 200 in 78ms (next.js: 5ms, proxy.ts: 6ms, application-code: 67ms)
+ GET / 200 in 101ms (next.js: 15ms, proxy.ts: 6ms, application-code: 80ms)
+ GET /login 200 in 72ms (next.js: 4ms, proxy.ts: 5ms, application-code: 64ms)
