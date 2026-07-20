@@ -69,10 +69,10 @@ export default function MembersList() {
   return (
     <div className="w-60 bg-gray-800 hidden lg:flex flex-col flex-shrink-0 border-l border-gray-700">
       <div className="p-4 flex-1 overflow-y-auto">
-        {renderGroup('Trainers', roles.trainer, 'trainer')}
-        {renderGroup('Admins', roles.admin, 'admin')}
-        {renderGroup('Group Leaders', roles.group_leader, 'group_leader')}
-        {renderGroup('Trainees', roles.trainee, 'trainee')}
+        {renderGroup('Trainers', roles.trainer)}
+        {renderGroup('Admins', roles.admin)}
+        {renderGroup('Group Leaders', roles.group_leader)}
+        {renderGroup('Trainees', roles.trainee)}
       </div>
     </div>
   );

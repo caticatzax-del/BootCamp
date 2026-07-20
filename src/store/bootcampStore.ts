@@ -48,7 +48,7 @@ export const useBootcampStore = create<BootcampState>((set, get) => ({
       return;
     }
 
-    const bootcamps = data.map((item: Record<string, unknown>) => item.bootcamps).filter(Boolean);
+    const bootcamps = data.map((item: any) => item.bootcamps).filter(Boolean) as Bootcamp[];
     set({ bootcamps, loading: false });
 
     // Set active bootcamp if not set and bootcamps exist
@@ -72,7 +72,7 @@ export const useBootcampStore = create<BootcampState>((set, get) => ({
         .eq('bootcamp_id', bootcampId);
 
       if (!error && data) {
-        set({ members: data as Record<string, unknown> });
+        set({ members: data as unknown as BootcampMember[] });
       }
     }
   },
@@ -124,7 +124,7 @@ export const useBootcampStore = create<BootcampState>((set, get) => ({
       // Update local state
       set(state => ({
         members: state.members.map(m =>
-          m.id === memberId ? { ...m, role: newRole as Record<string, unknown> } : m
+          m.id === memberId ? { ...m, role: newRole as BootcampMember['role'] } : m
         )
       }));
     } else {
