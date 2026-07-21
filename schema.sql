@@ -158,8 +158,8 @@ CREATE POLICY "Channels updatable." ON channels FOR UPDATE USING (true);
 
 CREATE POLICY "Messages viewable." ON messages FOR SELECT USING (true);
 CREATE POLICY "Messages insertable." ON messages FOR INSERT WITH CHECK (auth.uid() IS NOT NULL);
-CREATE POLICY "Messages updatable." ON messages FOR UPDATE USING (true);
-CREATE POLICY "Messages deletable." ON messages FOR DELETE USING (true);
+CREATE POLICY "Messages updatable." ON messages FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Messages deletable." ON messages FOR DELETE USING (auth.uid() = user_id);
 
 CREATE POLICY "Reactions viewable." ON reactions FOR SELECT USING (true);
 CREATE POLICY "Reactions insertable." ON reactions FOR INSERT WITH CHECK (auth.uid() = user_id);
