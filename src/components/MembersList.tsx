@@ -1,5 +1,6 @@
 'use client';
 
+import { useMemo } from 'react';
 import { useBootcampStore, BootcampMember } from '@/store/bootcampStore';
 import { useAuthStore } from '@/store/authStore';
 
@@ -7,15 +8,25 @@ export default function MembersList() {
   const { members, activeBootcamp, updateMemberRole } = useBootcampStore();
   const { user } = useAuthStore();
 
-  if (!activeBootcamp) return null;
-
   // Group members by role
-  const roles = {
-    trainer: members.filter(m => m.role === 'trainer'),
-    admin: members.filter(m => m.role === 'admin'),
-    group_leader: members.filter(m => m.role === 'group_leader'),
-    trainee: members.filter(m => m.role === 'trainee')
-  };
+  const roles = useMemo(() => {
+    return members.reduce(
+      (acc, member) => {
+        if (member.role in acc) {
+          acc[member.role as keyof typeof acc].push(member);
+        }
+        return acc;
+      },
+      {
+        trainer: [] as BootcampMember[],
+        admin: [] as BootcampMember[],
+        group_leader: [] as BootcampMember[],
+        trainee: [] as BootcampMember[]
+      }
+    );
+  }, [members]);
+
+  if (!activeBootcamp) return null;
 
   // Check if current user can manage roles (Trainer or Admin)
   const currentUserMember = members.find(m => m.user_id === user?.id);
