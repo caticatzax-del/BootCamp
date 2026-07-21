@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "test": "vitest run",
     "build": "next build",
     "dev": "next dev",
     "build:worker": "opennextjs-cloudflare build",
@@ -34,6 +35,7 @@
     "eslint-config-next": "16.2.10",
     "tailwindcss": "^4",
     "typescript": "^5",
+    "vitest": "^4.1.10",
     "wrangler": "^4.112.0"
   }
 }
