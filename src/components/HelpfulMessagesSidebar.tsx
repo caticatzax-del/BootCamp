@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useMessageStore } from '@/store/messageStore';
 import { ThumbsUp, Pin, X } from 'lucide-react';
 import { format } from 'date-fns';
@@ -14,11 +14,11 @@ export default function HelpfulMessagesSidebar({ isOpen, onClose }: Props) {
   const { messages } = useMessageStore();
   const [tab, setTab] = useState<'helpful' | 'pinned'>('helpful');
 
-  if (!isOpen) return null;
-
   // Filter messages based on threshold (e.g., 3 votes) or is_pinned
-  const helpfulMessages = messages.filter(m => (m.helpful_count || 0) >= 3);
-  const pinnedMessages = messages.filter(m => m.is_pinned);
+  const helpfulMessages = useMemo(() => messages.filter(m => (m.helpful_count || 0) >= 3), [messages]);
+  const pinnedMessages = useMemo(() => messages.filter(m => m.is_pinned), [messages]);
+
+  if (!isOpen) return null;
 
   const displayMessages = tab === 'helpful' ? helpfulMessages : pinnedMessages;
 
