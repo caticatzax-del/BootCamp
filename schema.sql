@@ -149,7 +149,19 @@ CREATE POLICY "Bootcamps updatable by owners." ON bootcamps FOR UPDATE USING (au
 
 CREATE POLICY "Bootcamp members viewable." ON bootcamp_members FOR SELECT USING (true);
 CREATE POLICY "Bootcamp members insertable." ON bootcamp_members FOR INSERT WITH CHECK (auth.uid() IS NOT NULL);
-CREATE POLICY "Bootcamp members updatable." ON bootcamp_members FOR UPDATE USING (true); -- In reality, check role
+CREATE POLICY "Bootcamp members updatable." ON bootcamp_members FOR UPDATE USING (
+    EXISTS (
+        SELECT 1 FROM bootcamps
+        WHERE bootcamps.id = bootcamp_members.bootcamp_id
+        AND bootcamps.owner_id = auth.uid()
+    ) OR
+    EXISTS (
+        SELECT 1 FROM bootcamp_members bm
+        WHERE bm.bootcamp_id = bootcamp_members.bootcamp_id
+        AND bm.user_id = auth.uid()
+        AND bm.role IN ('admin', 'trainer')
+    )
+);
 CREATE POLICY "Bootcamp members deletable." ON bootcamp_members FOR DELETE USING (true);
 
 CREATE POLICY "Channels viewable." ON channels FOR SELECT USING (true);
