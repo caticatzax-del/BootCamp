@@ -48,7 +48,7 @@ export const useBootcampStore = create<BootcampState>((set, get) => ({
       return;
     }
 
-    const bootcamps = data.map((item: any) => item.bootcamps).filter(Boolean) as Bootcamp[];
+    const bootcamps = data.map((item) => item.bootcamps).filter(Boolean) as Bootcamp[];
     set({ bootcamps, loading: false });
 
     // Set active bootcamp if not set and bootcamps exist
