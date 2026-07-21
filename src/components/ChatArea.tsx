@@ -94,7 +94,7 @@ export default function ChatArea() {
 
     setIsUploading(true);
     const fileExt = file.name.split('.').pop();
-    const fileName = `${Math.random()}.${fileExt}`;
+    const fileName = `${crypto.randomUUID()}.${fileExt}`;
     const filePath = `${user.id}/${fileName}`;
 
     try {
