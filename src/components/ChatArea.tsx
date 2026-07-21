@@ -199,16 +199,19 @@ export default function ChatArea() {
 
                 {msg.reactions && msg.reactions.length > 0 && (
                   <div className="mt-2 flex items-center space-x-1">
-                    {Array.from(new Set(msg.reactions.map((r: Record<string, unknown>) => r.emoji))).map(emoji => {
-                      const count = msg.reactions?.filter((r: Record<string, unknown>) => r.emoji === emoji).length || 0;
+                    {Object.entries(msg.reactions.reduce((acc: Record<string, number>, r: Record<string, unknown>) => {
+                      const emoji = r.emoji as string;
+                      acc[emoji] = (acc[emoji] || 0) + 1;
+                      return acc;
+                    }, {})).map(([emoji, count]) => {
                       return (
                         <button
-                          key={emoji as string}
-                          onClick={() => toggleReaction(msg.id, user!.id, emoji as string)}
+                          key={emoji}
+                          onClick={() => toggleReaction(msg.id, user!.id, emoji)}
                           className="flex items-center bg-gray-800 hover:bg-gray-700 border border-gray-600 rounded px-2 py-0.5 text-xs text-gray-300 transition-colors"
                         >
-                          <span className="mr-1">{emoji as string}</span>
-                          <span className="font-medium text-gray-400">{count}</span>
+                          <span className="mr-1">{emoji}</span>
+                          <span className="font-medium text-gray-400">{count as number}</span>
                         </button>
                       );
                     })}
