@@ -48,6 +48,7 @@ export const useBootcampStore = create<BootcampState>((set, get) => ({
       return;
     }
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const bootcamps = data.map((item: any) => item.bootcamps).filter(Boolean) as Bootcamp[];
     set({ bootcamps, loading: false });
 

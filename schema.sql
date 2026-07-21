@@ -154,7 +154,14 @@ CREATE POLICY "Bootcamp members deletable." ON bootcamp_members FOR DELETE USING
 
 CREATE POLICY "Channels viewable." ON channels FOR SELECT USING (true);
 CREATE POLICY "Channels insertable." ON channels FOR INSERT WITH CHECK (auth.uid() IS NOT NULL);
-CREATE POLICY "Channels updatable." ON channels FOR UPDATE USING (true);
+CREATE POLICY "Channels updatable." ON channels FOR UPDATE USING (
+    EXISTS (
+        SELECT 1 FROM bootcamp_members
+        WHERE bootcamp_members.bootcamp_id = channels.bootcamp_id
+        AND bootcamp_members.user_id = auth.uid()
+        AND bootcamp_members.role IN ('admin', 'trainer')
+    )
+);
 
 CREATE POLICY "Messages viewable." ON messages FOR SELECT USING (true);
 CREATE POLICY "Messages insertable." ON messages FOR INSERT WITH CHECK (auth.uid() IS NOT NULL);
