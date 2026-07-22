@@ -50,3 +50,6 @@ next-env.d.ts
 
 # agent working notes (ephemeral, not shared state)
 .agent/
+
+# local env backup
+.env.local.bak
