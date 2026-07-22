@@ -179,11 +179,30 @@ CREATE POLICY "Bootcamp members deletable." ON bootcamp_members FOR DELETE USING
 
 CREATE POLICY "Channels viewable." ON channels FOR SELECT USING (true);
 CREATE POLICY "Channels insertable." ON channels FOR INSERT WITH CHECK (auth.uid() IS NOT NULL);
-CREATE POLICY "Channels updatable." ON channels FOR UPDATE USING (true);
+-- Only the bootcamp owner, or an admin/trainer of that bootcamp, may edit a
+-- channel. This was USING (true), which let any signed-in user rename or
+-- reconfigure a channel in a bootcamp they had never joined.
+CREATE POLICY "Channels updatable." ON channels FOR UPDATE USING (
+    EXISTS (
+        SELECT 1 FROM bootcamps b
+        WHERE b.id = channels.bootcamp_id
+        AND b.owner_id = auth.uid()
+    ) OR
+    EXISTS (
+        SELECT 1 FROM bootcamp_members bm
+        WHERE bm.bootcamp_id = channels.bootcamp_id
+        AND bm.user_id = auth.uid()
+        AND bm.role IN ('admin', 'trainer')
+    )
+);
 
 CREATE POLICY "Messages viewable." ON messages FOR SELECT USING (true);
 CREATE POLICY "Messages insertable." ON messages FOR INSERT WITH CHECK (auth.uid() IS NOT NULL);
-CREATE POLICY "Messages updatable." ON messages FOR UPDATE USING (true);
+-- Authors edit their own messages, and only their own. This was USING (true),
+-- which let any signed-in user rewrite anyone's message in any bootcamp.
+-- Deliberately narrower than the DELETE policy below: moderators can remove a
+-- message, but nobody may put words in someone else's mouth.
+CREATE POLICY "Messages updatable." ON messages FOR UPDATE USING (auth.uid() = user_id);
 CREATE POLICY "Messages deletable." ON messages FOR DELETE USING (
     auth.uid() = user_id OR
     EXISTS (

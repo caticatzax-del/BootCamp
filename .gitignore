@@ -47,3 +47,6 @@ next-env.d.ts
 .wrangler
 .dev.vars*
 !.dev.vars.example
+
+# agent working notes (ephemeral, not shared state)
+.agent/
