@@ -10,6 +10,29 @@ CREATE TABLE profiles (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
+-- Create a profile row automatically whenever someone signs up.
+-- The app never inserts into `profiles` itself, but it reads
+-- `profiles(email, username)` for every message and member — without this
+-- trigger every display name renders as "?" and member lists come back empty.
+-- SECURITY DEFINER so the insert bypasses RLS (the new user isn't signed in yet).
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER SET search_path = public
+AS $$
+BEGIN
+    INSERT INTO public.profiles (id, email)
+    VALUES (NEW.id, NEW.email)
+    ON CONFLICT (id) DO NOTHING;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+    AFTER INSERT ON auth.users
+    FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+
 -- 2. Bootcamps (Servers)
 CREATE TABLE bootcamps (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
