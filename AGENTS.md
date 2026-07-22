@@ -87,8 +87,13 @@ mistake that's expensive to unwind.
   `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local` (gitignored). **There is no
   service-role key in this project** — everything runs through RLS as the
   signed-in user.
-- **Database:** `schema.sql` at the repo root. 8 tables, RLS enabled on all of
-  them. **Read `MEMORY.md` before trusting those policies.**
+- **Database:** `schema.sql` at the repo root — 8 tables, RLS on all of them.
+  It is the *original* install and its policies are superseded: `reset.sql` is
+  the current source of truth for RLS, the Realtime publication, and the
+  `is_bootcamp_member` / `is_bootcamp_moderator` / `toggle_pin_message`
+  functions. Never re-run `schema.sql` against the live project — the tables
+  exist, and one `CREATE TABLE` failure rolls back the whole script.
+  **Read `MEMORY.md` before trusting any policy.**
 - **Tests:** Vitest + Testing Library + jsdom. `npm test` → `vitest run`.
   Currently **one** file: `src/store/bootcampStore.test.ts`. A green run proves
   almost nothing — verify in the browser too.
@@ -138,11 +143,10 @@ mistake that's expensive to unwind.
 
 Remote: `github.com/caticatzax-del/BootCamp` (public).
 
-**There is no `main` branch.** The default is
-`feature/bootcamp-chat-implementation-16429625682470087404`, and every branch is
-agent-generated with a random numeric suffix. Until a real trunk exists, don't
-assume the default branch is "released" — it isn't a release line, just the
-branch that happened to be marked default. See `MEMORY.md`.
+**`main` is the trunk — branch from it.** It was established 2026-07-22; before
+that the default was a Jules feature branch. The remaining
+`feature/*-<random digits>` branches are agent-generated and predate `main`;
+they are not a release line, so don't assume anything on them is shipped.
 
 Before writing a fix, **check whether a branch already does it** —
 `git branch -r --no-merged origin/HEAD`. Several security fixes are pushed but

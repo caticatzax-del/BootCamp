@@ -14,7 +14,7 @@ import { format } from 'date-fns';
 export default function ChatArea() {
   const { user } = useAuthStore();
   const { activeChannel } = useChannelStore();
-  const { messages, fetchMessages, sendMessage, addMessage, updateMessage, deleteMessage } = useMessageStore();
+  const { messages, fetchMessages, sendMessage, addMessage, updateMessage, deleteMessage, error, clearError } = useMessageStore();
   const { toggleHelpfulVote, toggleReaction } = useReactionStore();
   const { togglePinMessage, deleteUserMessage } = useAdminStore();
   const { members } = useBootcampStore();
@@ -62,7 +62,12 @@ export default function ChatArea() {
         .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages', filter: `channel_id=eq.${activeChannel.id}` }, (payload) => {
           deleteMessage(payload.old.id);
         })
-        .subscribe();
+        .subscribe((status) => {
+          // SUBSCRIBED is acked before the server actually starts matching rows,
+          // and anything inserted between the fetch above and that moment is
+          // never delivered. Re-fetch once to close the gap.
+          if (status === 'SUBSCRIBED') fetchMessages(activeChannel.id);
+        });
 
       return () => {
         supabase.removeChannel(channel);
@@ -85,7 +90,13 @@ export default function ChatArea() {
     setNewMessage('');
     setAttachment(null);
 
-    await sendMessage(activeChannel.id, user.id, content, fileUrl, fileType);
+    const sendError = await sendMessage(activeChannel.id, user.id, content, fileUrl, fileType);
+
+    // Put the draft back rather than losing what they typed.
+    if (sendError) {
+      setNewMessage(content);
+      if (attachment) setAttachment(attachment);
+    }
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -252,6 +263,19 @@ export default function ChatArea() {
 
       {/* Input Area */}
       <div className="p-4 bg-[#36393f] flex-shrink-0">
+        {error && (
+          <div className="mb-2 flex items-start justify-between bg-red-900/40 border border-red-700 rounded px-3 py-2 text-sm text-red-200">
+            <span className="break-words min-w-0">{error}</span>
+            <button
+              onClick={clearError}
+              className="ml-3 text-red-300 hover:text-red-100 flex-shrink-0"
+              title="Dismiss"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        )}
+
         {attachment && (
           <div className="mb-2 p-2 bg-gray-800 rounded flex items-center inline-flex border border-gray-600">
             <span className="text-sm text-gray-300 truncate max-w-[200px] mr-2">{attachment.name}</span>

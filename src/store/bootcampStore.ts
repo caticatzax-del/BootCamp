@@ -48,7 +48,12 @@ export const useBootcampStore = create<BootcampState>((set, get) => ({
       return;
     }
 
-    const bootcamps = data.map((item) => item.bootcamps).filter(Boolean) as Bootcamp[];
+    // bootcamp_id is a to-one FK, so PostgREST returns `bootcamps` as an object.
+    // supabase-js widens nullable relations to an array in its types, hence the
+    // cast through unknown.
+    const bootcamps = data
+      .map((item) => item.bootcamps)
+      .filter(Boolean) as unknown as Bootcamp[];
     set({ bootcamps, loading: false });
 
     // Set active bootcamp if not set and bootcamps exist

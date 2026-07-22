@@ -19,6 +19,73 @@ commit message. "The send button silently no-ops when X, because Y" is memory.
 
 ## Gotchas & root causes
 
+- **A typed message that "does nothing" was saved to the database the whole
+  time — the app only ever rendered messages via Realtime (root-caused
+  2026-07-22).** `sendMessage` inserted the row and returned without touching
+  local state; the only thing that put a message on screen was the
+  `postgres_changes` INSERT subscription in `ChatArea.tsx`. Tables created by
+  running `schema.sql` are **not** added to the `supabase_realtime` publication
+  — that is not a default — so the subscription never fired and every sent
+  message vanished silently. Proof it was a display bug, not a write bug: both
+  test messages, including one reading *"my messages are not getting in"*, were
+  sitting in `messages` and came straight back over the REST API. The symptom is
+  brutal to diagnose because a page reload *would* have shown them (fetch works
+  fine) — but nobody reloads, they just retype. **Fixed on two axes: `reset.sql`
+  adds the tables to the publication, and `sendMessage` now does
+  `.insert().select().single()` and renders the row itself, so the UI no longer
+  depends on Realtime at all.** `addMessage` dedups by id, so the echo is a
+  no-op when Realtime is live. Never let a write path depend solely on a
+  Realtime echo for its own feedback.
+
+- **The built-in Supabase SMTP allows only ~2 signup emails per hour, and the
+  3rd returns `over_email_send_rate_limit` / "email rate limit exceeded" (hit
+  2026-07-22 during e2e testing).** With email confirmation ON this is a hard
+  cap on account creation: the 3rd person to sign up in an hour gets an error
+  and **no account at all**. Fine for solo testing, fatal for onboarding a
+  cohort. Fixing it means configuring a real SMTP provider (Resend, SendGrid,
+  Postmark) under Auth → Emails → SMTP Settings, or turning confirmation off.
+  Note the failure is on *send*, so it also silently caps `resend()`.
+
+- **Realtime reports `SUBSCRIBED` before it actually starts matching WAL rows —
+  inserting immediately after that callback loses the event (2026-07-22).**
+  This cost a bogus test failure: an insert fired right after `SUBSCRIBED` was
+  never delivered, which looked exactly like "the publication fix didn't work".
+  Adding a ~2s settle made the same test pass every time. Two consequences:
+  never conclude Realtime is broken from a subscribe-then-immediately-write
+  test, and in the app `ChatArea` re-fetches once inside the `SUBSCRIBED`
+  callback so messages landing in that window aren't lost until reload.
+
+- **Every table was readable by `anon` — no login required (found
+  2026-07-22).** A Supabase policy written without a `TO` clause defaults to
+  `PUBLIC`, which includes the `anon` role. Since all the SELECT policies were
+  `USING (true)` with no `TO`, the anon key — which is embedded in the client
+  bundle and public by design — was enough to dump every profile, bootcamp and
+  message. Verified with a plain `curl` carrying only the anon key and no user
+  session. **`USING (true)` is not "any signed-in user", it is "anyone at all";
+  write `TO authenticated` explicitly.** `reset.sql` rebuilds every policy with
+  that clause and adds real membership checks.
+
+- **`channel_members` had RLS enabled and zero policies, which denies
+  everything (found 2026-07-22).** Creating a *private* channel calls
+  `channelStore.createChannel`, which inserts the creator into
+  `channel_members` — that insert always failed silently, so private channels
+  were created with nobody in them. RLS on + no policy is a deny-all, and it
+  looks identical to "correctly locked down" in the dashboard.
+
+- **A policy on `bootcamp_members` that sub-selects `bootcamp_members` causes
+  `infinite recursion detected in policy for relation bootcamp_members`.** The
+  original `"Bootcamp members updatable."` did exactly this. The fix is to do
+  the membership lookup inside a `SECURITY DEFINER` function
+  (`is_bootcamp_member` / `is_bootcamp_moderator` in `reset.sql`), which
+  bypasses RLS and breaks the loop. It only errors when the policy is actually
+  evaluated, so the schema installs cleanly and fails later at runtime.
+
+- **`next lint` was removed in Next 16 — it errors with "Invalid project
+  directory provided, no such directory: …/lint"**, because it now parses
+  `lint` as a path argument. That message reads like a broken working
+  directory, not a removed command. `package.json` already uses plain
+  `eslint`; run `npx eslint src`.
+
 - **"Invalid login credentials" can mean a stale client bundle, not a wrong
   password (cost ~an hour on 2026-07-22).** `NEXT_PUBLIC_SUPABASE_URL` is
   inlined into the client bundle **at build time**, so after correcting it in
@@ -41,31 +108,32 @@ commit message. "The send button silently no-ops when X, because Y" is memory.
   "no route", which is not the same as "no table" — confirm with
   `/auth/v1/settings` (200 = reachable) before concluding anything about schema.
 
-- **The RLS policy names lie — most of them are `USING (true)`, which is
-  "anyone signed in", not "members only" (found 2026-07-22 by reading
-  `schema.sql`).** `"Bootcamps viewable by members."` (line 146) is
-  `FOR SELECT USING (true)`; it does not check membership at all. The same
-  pattern runs through the file: `channels`, `messages`, `bootcamp_members` and
-  every vote/reaction table are readable by **any authenticated user**, and
-  `"Channels updatable."` (line 182) and `"Messages updatable."` (line 186) are
-  `FOR UPDATE USING (true)` — so any signed-in user can edit **any** message or
-  channel in **any** bootcamp, including ones they never joined. RLS being
-  *enabled* on all 8 tables makes this look safe at a glance; it isn't. The
-  symptom to watch for: private-looking data appearing across bootcamps, or an
-  edit succeeding that should have been denied. **Do not cite a policy's name as
-  evidence of what it enforces — read the `USING` clause.** Not yet fixed;
-  tightening these is a schema change, so it's on the escalation list in
-  `AGENTS.md`.
+- **The RLS policy names lie — read the `USING` clause, never the name.**
+  `"Bootcamps viewable by members."` was `FOR SELECT USING (true)` and checked
+  membership nowhere; `"Channels updatable."` and `"Messages updatable."` were
+  `FOR UPDATE USING (true)`, letting any signed-in user rewrite anyone's message
+  in any bootcamp. RLS being *enabled* on all 8 tables made this look safe at a
+  glance. **Superseded by `reset.sql` (2026-07-22)**, which drops every policy
+  and rebuilds them `TO authenticated` with real membership checks. Kept here
+  because the lesson outlives the fix: a policy's name is documentation, and
+  documentation lies.
 
-- **This repo has no `main` branch — the default branch is a Jules feature
-  branch (confirmed 2026-07-22).** `caticatzax-del/BootCamp`'s default is
-  `feature/bootcamp-chat-implementation-16429625682470087404`, and all 15
-  branches are agent-generated with a random numeric suffix. There is no trunk,
-  so "is this change released?" has no answer, and every new Jules task branches
-  from whatever the default happened to be that day. Symptoms: PRs that merge
-  into a feature branch rather than a release line, and no way to tell which
-  branches are stale. **Establish a `main` and set it as the default before
-  starting new work** — otherwise every branch compounds the problem.
+- **Pinning can't go through the `messages` UPDATE policy.** That policy is
+  deliberately author-only (`auth.uid() = user_id`) so nobody can put words in
+  someone else's mouth — but pinning is a *moderator* action on *other people's*
+  messages, so it broke. Postgres RLS can't scope a policy to one column, so
+  pinning goes through the `toggle_pin_message` `SECURITY DEFINER` RPC, which
+  checks the caller's bootcamp role and touches `is_pinned` only. The same trap
+  bit `reactionStore`, which used to "refresh" a message by writing to its
+  `updated_at` — that write is denied on anyone else's message, so reacting to
+  another user's post never updated the count.
+
+- **`main` now exists and is the trunk (as of 2026-07-22) — the older note that
+  this repo had no `main` is obsolete.** It was created because the default
+  branch was `feature/bootcamp-chat-implementation-16429625682470087404` and all
+  15 branches were agent-generated with random numeric suffixes, so "is this
+  change released?" had no answer. Branch from `main`. The remaining Jules
+  branches predate it and are not a release line.
 
 - **Three unmerged branches fix the RLS holes described above (2026-07-22).**
   `security/fix-messages-rls-policy-…`, `fix-channel-rls-policy-…` and
