@@ -87,13 +87,17 @@ mistake that's expensive to unwind.
   `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local` (gitignored). **There is no
   service-role key in this project** — everything runs through RLS as the
   signed-in user.
-- **Database:** `schema.sql` at the repo root — 8 tables, RLS on all of them.
-  It is the *original* install and its policies are superseded: `reset.sql` is
-  the current source of truth for RLS, the Realtime publication, and the
-  `is_bootcamp_member` / `is_bootcamp_moderator` / `toggle_pin_message`
-  functions. Never re-run `schema.sql` against the live project — the tables
-  exist, and one `CREATE TABLE` failure rolls back the whole script.
-  **Read `MEMORY.md` before trusting any policy.**
+- **Database:** two SQL files, and only two.
+  - `schema.sql` — **the single source of truth.** Tables, functions, RLS
+    policies, the Realtime publication and the `attachments` storage bucket.
+    Fully idempotent: safe to re-run against the live project any time, and it
+    re-asserts every policy. Edit this file, never patch around it.
+  - `reset.sql` — destructive data wipe only. Deletes every account and
+    message. Run it, then run `schema.sql`.
+
+  Channel access goes through `can_access_channel()`; membership through
+  `is_bootcamp_member` / `is_bootcamp_moderator`. All are `SECURITY DEFINER` to
+  avoid RLS recursion. **Read `MEMORY.md` before trusting any policy.**
 - **Tests:** Vitest + Testing Library + jsdom. `npm test` → `vitest run`.
   Currently **one** file: `src/store/bootcampStore.test.ts`. A green run proves
   almost nothing — verify in the browser too.
@@ -152,10 +156,9 @@ Before writing a fix, **check whether a branch already does it** —
 `git branch -r --no-merged origin/HEAD`. Several security fixes are pushed but
 unmerged, and duplicating one wastes the work and creates a conflict.
 
-These committed root files are Jules's scratch output, not part of the app —
-they can be deleted, and don't add more of the same:
-`debug.tsx`, `diff_test.txt`, `patch_chat.sh`, `patch_render_reactions.sh`,
-`dev_server.log`.
+Jules's committed scratch output (`debug.tsx`, `diff_test.txt`, `patch_chat.sh`,
+`patch_render_reactions.sh`, `dev_server.log`) has been deleted. Don't add more
+of the same — scratch work belongs in `.agent/scratch.md`.
 
 ## Self-maintenance
 

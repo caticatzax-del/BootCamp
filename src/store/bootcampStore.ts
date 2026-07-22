@@ -21,11 +21,13 @@ interface BootcampState {
   activeBootcamp: Bootcamp | null;
   members: BootcampMember[];
   loading: boolean;
+  error: string | null;
 
   fetchBootcamps: (userId: string) => Promise<void>;
   setActiveBootcamp: (bootcampId: string) => Promise<void>;
   createBootcamp: (name: string, description: string, userId: string) => Promise<Bootcamp | null>;
   updateMemberRole: (memberId: string, newRole: string) => Promise<void>;
+  clearError: () => void;
 }
 
 export const useBootcampStore = create<BootcampState>((set, get) => ({
@@ -33,6 +35,7 @@ export const useBootcampStore = create<BootcampState>((set, get) => ({
   activeBootcamp: null,
   members: [],
   loading: false,
+  error: null,
 
   fetchBootcamps: async (userId: string) => {
     set({ loading: true });
@@ -83,7 +86,7 @@ export const useBootcampStore = create<BootcampState>((set, get) => ({
   },
 
   createBootcamp: async (name: string, description: string, userId: string) => {
-    set({ loading: true });
+    set({ loading: true, error: null });
 
     // 1. Create bootcamp
     const { data: bcData, error: bcError } = await supabase
@@ -94,11 +97,12 @@ export const useBootcampStore = create<BootcampState>((set, get) => ({
 
     if (bcError || !bcData) {
       console.error('Error creating bootcamp:', bcError);
-      set({ loading: false });
+      set({ loading: false, error: bcError?.message ?? 'Could not create the bootcamp.' });
       return null;
     }
 
-    // 2. Add creator as trainer
+    // 2. Add creator as trainer. If this fails the bootcamp exists but has no
+    // members, so surface it rather than leaving a bootcamp nobody can use.
     const { error: memberError } = await supabase
       .from('bootcamp_members')
       .insert([{
@@ -109,6 +113,8 @@ export const useBootcampStore = create<BootcampState>((set, get) => ({
 
     if (memberError) {
       console.error('Error adding owner as trainer:', memberError);
+      set({ loading: false, error: memberError.message });
+      return null;
     }
 
     // Refresh
@@ -134,6 +140,9 @@ export const useBootcampStore = create<BootcampState>((set, get) => ({
       }));
     } else {
       console.error('Error updating role:', error);
+      set({ error: error.message });
     }
-  }
+  },
+
+  clearError: () => set({ error: null })
 }));

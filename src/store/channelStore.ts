@@ -14,16 +14,19 @@ interface ChannelState {
   channels: Channel[];
   activeChannel: Channel | null;
   loading: boolean;
+  error: string | null;
 
   fetchChannels: (bootcampId: string) => Promise<void>;
   setActiveChannel: (channelId: string) => void;
-  createChannel: (bootcampId: string, name: string, isPrivate: boolean, userId: string) => Promise<void>;
+  createChannel: (bootcampId: string, name: string, isPrivate: boolean, userId: string) => Promise<string | null>;
+  clearError: () => void;
 }
 
 export const useChannelStore = create<ChannelState>((set, get) => ({
   channels: [],
   activeChannel: null,
   loading: false,
+  error: null,
 
   fetchChannels: async (bootcampId: string) => {
     set({ loading: true });
@@ -55,8 +58,9 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
     set({ activeChannel: channel });
   },
 
+  // Returns an error message on failure, null on success.
   createChannel: async (bootcampId: string, name: string, isPrivate: boolean, userId: string) => {
-    set({ loading: true });
+    set({ loading: true, error: null });
 
     const { data, error } = await supabase
       .from('channels')
@@ -69,22 +73,33 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
       .select()
       .single();
 
-    if (error) {
+    if (error || !data) {
       console.error('Error creating channel:', error);
-    } else if (data) {
-      // If private, we also need to add the creator to channel_members
-      if (isPrivate) {
-        await supabase.from('channel_members').insert([{
-          channel_id: data.id,
-          user_id: userId,
-          custom_role: 'Sub-Leader',
-          can_pin_messages: true
-        }]);
-      }
-
-      const newChannels = [...get().channels, data];
-      set({ channels: newChannels, activeChannel: data });
+      const message = error?.message ?? 'Could not create the channel.';
+      set({ loading: false, error: message });
+      return message;
     }
-    set({ loading: false });
-  }
+
+    // A private channel is gated on channel_members, so if this insert fails
+    // the creator is locked out of the channel they just made.
+    if (isPrivate) {
+      const { error: memberError } = await supabase.from('channel_members').insert([{
+        channel_id: data.id,
+        user_id: userId,
+        custom_role: 'Sub-Leader',
+        can_pin_messages: true
+      }]);
+
+      if (memberError) {
+        console.error('Error adding creator to private channel:', memberError);
+        set({ loading: false, error: memberError.message });
+        return memberError.message;
+      }
+    }
+
+    set({ channels: [...get().channels, data], activeChannel: data, loading: false });
+    return null;
+  },
+
+  clearError: () => set({ error: null })
 }));

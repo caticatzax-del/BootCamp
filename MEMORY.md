@@ -37,6 +37,43 @@ commit message. "The send button silently no-ops when X, because Y" is memory.
   no-op when Realtime is live. Never let a write path depend solely on a
   Realtime echo for its own feedback.
 
+- **A `STABLE` SECURITY DEFINER function must never read the same table its
+  policy guards — `INSERT ... RETURNING` will fail with a misleading error
+  (cost a debugging cycle 2026-07-22).** `channels_select` was
+  `USING (can_access_channel(id))`, and that function does
+  `SELECT ... FROM channels WHERE id = ...`. STABLE means it evaluates against
+  the snapshot taken at the *start of the statement*, which does not contain the
+  row being inserted, so the EXISTS found nothing and creating any channel died
+  with **"new row violates row-level security policy for table \"channels\""**.
+  That message names WITH CHECK, but the WITH CHECK was fine — the SELECT policy
+  on the RETURNING clause was failing. **Diagnostic that pins it in one shot:
+  re-run the INSERT without `RETURNING`. If it succeeds, the SELECT policy is
+  the culprit, not WITH CHECK.** Fix: spell the condition out against the row's
+  own columns (`is_private`, `bootcamp_id`) and only call helpers that read
+  *other* tables. `bootcamps_select` survived the same pattern purely by luck —
+  its first disjunct is `owner_id = auth.uid()`, which short-circuits before the
+  self-referencing call.
+
+- **Postgres refuses `DELETE FROM storage.objects`** — a trigger raises
+  *"Direct deletion from storage tables is not allowed. Use the Storage API
+  instead." (storage.protect_delete)*. Because the SQL editor runs a script as
+  one transaction, putting such a delete in a cleanup script **rolls back the
+  entire wipe**, which reads as "the reset silently did nothing". Empty a bucket
+  from the dashboard or the Storage API, never in SQL.
+
+- **`is_private` on `channels` was decorative — every "private" channel was
+  readable by the whole bootcamp (found 2026-07-22).** Both the original
+  `USING (true)` policies and the first tightened rewrite keyed off *bootcamp*
+  membership only and never consulted `is_private` or the `channel_members`
+  roster, which existed for exactly this and was used for nothing. The UI shows
+  a padlock next to these channels, so it actively promised privacy it did not
+  have. Fixed by `can_access_channel()` in `schema.sql`, which every
+  channel/message/roster policy now goes through. **When a column only
+  influences an icon and never appears in a policy, it is decoration — grep the
+  policies for it before believing it.** Caveat: attachments live in a *public*
+  storage bucket, so a file posted in a private channel is still reachable by
+  anyone holding its URL; fixing that needs signed URLs.
+
 - **The built-in Supabase SMTP allows only ~2 signup emails per hour, and the
   3rd returns `over_email_send_rate_limit` / "email rate limit exceeded" (hit
   2026-07-22 during e2e testing).** With email confirmation ON this is a hard

@@ -14,7 +14,7 @@ export default function CreateChannelModal({ isOpen, onClose }: Props) {
   const [name, setName] = useState('');
   const [isPrivate, setIsPrivate] = useState(false);
 
-  const { createChannel, loading } = useChannelStore();
+  const { createChannel, loading, error, clearError } = useChannelStore();
   const { user } = useAuthStore();
   const { activeBootcamp, members } = useBootcampStore();
 
@@ -26,18 +26,33 @@ export default function CreateChannelModal({ isOpen, onClose }: Props) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (name) {
-      await createChannel(activeBootcamp.id, name, isPrivate, user.id);
-      setName('');
-      setIsPrivate(false);
-      onClose();
-    }
+    if (!name) return;
+
+    const createError = await createChannel(activeBootcamp.id, name, isPrivate, user.id);
+
+    // Keep the modal open on failure so the error is visible.
+    if (createError) return;
+
+    setName('');
+    setIsPrivate(false);
+    onClose();
+  };
+
+  const handleClose = () => {
+    clearError();
+    onClose();
   };
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
       <div className="bg-gray-800 p-6 rounded-lg w-full max-w-md">
         <h2 className="text-xl font-bold text-white mb-4">Create Channel</h2>
+
+        {error && (
+          <div className="mb-4 bg-red-900/40 border border-red-700 rounded px-3 py-2 text-sm text-red-200 break-words">
+            {error}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit}>
           <div className="mb-4">
@@ -73,7 +88,7 @@ export default function CreateChannelModal({ isOpen, onClose }: Props) {
           <div className="flex justify-end space-x-3">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="px-4 py-2 text-gray-300 hover:underline"
             >
               Cancel
