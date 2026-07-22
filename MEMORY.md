@@ -19,6 +19,28 @@ commit message. "The send button silently no-ops when X, because Y" is memory.
 
 ## Gotchas & root causes
 
+- **"Invalid login credentials" can mean a stale client bundle, not a wrong
+  password (cost ~an hour on 2026-07-22).** `NEXT_PUBLIC_SUPABASE_URL` is
+  inlined into the client bundle **at build time**, so after correcting it in
+  `.env.local` the browser kept using the old value from cache and sent auth
+  requests to a malformed endpoint. supabase-js reported that routing failure
+  as "Invalid login credentials" — indistinguishable from a bad password. The
+  giveaway: it started working the moment DevTools was opened, because Chrome
+  disables the HTTP cache while DevTools is open. **After changing any
+  `NEXT_PUBLIC_*` value: restart the dev server AND hard-reload the browser
+  (Ctrl+Shift+R); delete `.next/` if it persists.** Restarting the server alone
+  is not enough.
+
+- **`NEXT_PUBLIC_SUPABASE_URL` must be the bare project URL, with no path.**
+  It was once set to `https://<project>.supabase.co/rest/v1/`; supabase-js
+  appends `/rest/v1/` and `/auth/v1/` itself, so every request went to a doubled
+  path and returned 404. Two traps this creates: the app fails in ways that look
+  like auth or missing-table errors rather than a config error, and a `curl`
+  probe built from that variable reports **every table as 404**, which reads as
+  "the database is empty" when it is fully provisioned. A PostgREST 404 means
+  "no route", which is not the same as "no table" — confirm with
+  `/auth/v1/settings` (200 = reachable) before concluding anything about schema.
+
 - **The RLS policy names lie — most of them are `USING (true)`, which is
   "anyone signed in", not "members only" (found 2026-07-22 by reading
   `schema.sql`).** `"Bootcamps viewable by members."` (line 146) is
