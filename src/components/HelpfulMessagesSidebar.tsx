@@ -15,8 +15,15 @@ export default function HelpfulMessagesSidebar({ isOpen, onClose }: Props) {
   const [tab, setTab] = useState<'helpful' | 'pinned'>('helpful');
 
   // Filter messages based on threshold (e.g., 3 votes) or is_pinned
-  const helpfulMessages = useMemo(() => messages.filter(m => (m.helpful_count || 0) >= 3), [messages]);
-  const pinnedMessages = useMemo(() => messages.filter(m => m.is_pinned), [messages]);
+  const helpfulMessages = useMemo(() => {
+    if (!isOpen) return [];
+    return messages.filter(m => (m.helpful_count || 0) >= 3);
+  }, [messages, isOpen]);
+
+  const pinnedMessages = useMemo(() => {
+    if (!isOpen) return [];
+    return messages.filter(m => m.is_pinned);
+  }, [messages, isOpen]);
 
   if (!isOpen) return null;
 
