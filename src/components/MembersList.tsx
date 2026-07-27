@@ -10,20 +10,23 @@ export default function MembersList() {
 
   // Group members by role
   const roles = useMemo(() => {
-    return members.reduce(
-      (acc, member) => {
-        if (member.role in acc) {
-          acc[member.role as keyof typeof acc].push(member);
-        }
-        return acc;
-      },
-      {
-        trainer: [] as BootcampMember[],
-        admin: [] as BootcampMember[],
-        group_leader: [] as BootcampMember[],
-        trainee: [] as BootcampMember[]
-      }
-    );
+    const grouped = {
+      trainer: [] as BootcampMember[],
+      admin: [] as BootcampMember[],
+      group_leader: [] as BootcampMember[],
+      trainee: [] as BootcampMember[]
+    };
+
+    for (let i = 0; i < members.length; i++) {
+      const member = members[i];
+      const role = member.role;
+      if (role === 'trainer') grouped.trainer.push(member);
+      else if (role === 'admin') grouped.admin.push(member);
+      else if (role === 'group_leader') grouped.group_leader.push(member);
+      else if (role === 'trainee') grouped.trainee.push(member);
+    }
+
+    return grouped;
   }, [members]);
 
   if (!activeBootcamp) return null;
